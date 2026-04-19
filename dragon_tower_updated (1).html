@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>Dragon Tower</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:'Inter',sans-serif;}
+html,body{height:100%;width:100%;overflow:hidden;background:#0d1522;}
+#app{display:flex;height:100vh;width:100vw;overflow:hidden;}
+
+/* ══ SIDEBAR ══ */
+#sidebar{
+  width:340px;min-width:340px;
+  background:#16202e;
+  display:flex;flex-direction:column;
+  border-right:1px solid #1e2e40;
+  flex-shrink:0;
+}
+#tabs{padding:14px 16px 12px;border-bottom:1px solid #1e2e40;}
+.tab-pill{display:flex;background:#0d1522;border-radius:100px;padding:4px;border:1px solid #243244;}
+.tab{flex:1;padding:10px 0;text-align:center;font-size:14px;font-weight:600;color:#5a7a9a;border:none;background:none;border-radius:100px;transition:all .2s;cursor:pointer;}
+.tab.on{color:#e8eef4;background:#243244;}
+
+/* Demo balance bar */
+#demo-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 16px;background:#0d1a28;border-bottom:1px solid #1e2e40;
+}
+.demo-mode-badge{font-size:10px;font-weight:700;background:#e8a020;color:#000;border-radius:4px;padding:2px 6px;}
+.demo-bal{font-size:13px;font-weight:700;color:#fff;}
+.demo-bal span{color:#4aaa70;font-size:12px;margin-left:4px;}
+
+#sb-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;}
+#sb-body::-webkit-scrollbar{width:3px;}
+#sb-body::-webkit-scrollbar-thumb{background:#2a3a4a;}
+
+.lbl-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.lbl{font-size:12px;color:#c8d8e4;font-weight:600;}
+.usdt-lbl{font-size:11px;color:#4a6a84;}
+
+.bet-row{display:flex;gap:6px;align-items:stretch;width:100%;min-width:0;}
+.inp-box{display:flex;align-items:center;background:#0d1522;border:1px solid #243244;border-radius:8px;padding:0 10px;height:46px;gap:6px;flex:1;min-width:0;}
+.inp-box .sym{font-size:14px;color:#a0b8cc;flex-shrink:0;font-weight:600;}
+.inp-box input{flex:1;background:none;border:none;color:#fff;font-size:16px;font-weight:600;outline:none;min-width:0;width:0;}
+.inp-box input::-webkit-outer-spin-button,.inp-box input::-webkit-inner-spin-button{-webkit-appearance:none;}
+
+.hd-row{display:flex;background:#0d1522;border:1px solid #243244;border-radius:8px;overflow:hidden;height:46px;flex-shrink:0;width:90px;}
+.hd-btn{flex:1;padding:0;background:none;border:none;color:#a0b8cc;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;text-align:center;}
+.hd-btn:hover{background:#1a2a3a;color:#fff;}
+.hd-div{width:1px;background:#243244;flex-shrink:0;}
+
+.sel-wrap{position:relative;}
+.diff-sel{width:100%;background:#0d1522;border:1px solid #243244;color:#fff;border-radius:8px;padding:0 36px 0 14px;font-size:14px;font-weight:500;outline:none;cursor:pointer;-webkit-appearance:none;appearance:none;height:46px;}
+.sel-arr{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#6a8aaa;font-size:12px;pointer-events:none;}
+
+.bet-btn{width:100%;background:#2a7de1;border:none;color:#fff;border-radius:10px;padding:15px 0;font-size:16px;font-weight:700;cursor:pointer;transition:background .15s;}
+.bet-btn:hover:not(:disabled){background:#1a6dd1;}
+.bet-btn:disabled{background:#1c2a3a;color:#3a5a7a;cursor:not-allowed;}
+.bet-btn:active:not(:disabled){transform:scale(.98);}
+
+.rand-btn{width:100%;background:#1c2a3a;border:1px solid #2a3a4e;color:#8898aa;border-radius:10px;padding:14px 0;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s;}
+.rand-btn:disabled{opacity:.5;cursor:not-allowed;}
+.rand-btn:not(:disabled):hover{background:#243448;color:#fff;}
+
+.cashout-btn{width:100%;background:#2a7de1;border:none;color:#fff;border-radius:10px;padding:15px 0;font-size:16px;font-weight:700;cursor:pointer;}
+.cashout-btn:hover{background:#1a6dd1;}
+
+.profit-box{background:#0d1522;border:1px solid #243244;border-radius:8px;padding:0 14px;display:flex;align-items:center;gap:8px;height:46px;}
+.profit-box .sym{font-size:15px;color:#a0b8cc;font-weight:600;}
+.pval{font-size:16px;color:#fff;flex:1;font-weight:700;}
+
+/* ══ GAME AREA ══ */
+#game{flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;background:#0b1420;}
+#dungeon-bg{position:absolute;inset:0;pointer-events:none;z-index:0;width:100%;height:100%;}
+
+#frame{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;align-items:center;
+  width:calc(100% - 20px);max-width:440px;
+  height:calc(100vh - 20px);
+}
+
+#drg{width:100%;display:flex;align-items:flex-end;justify-content:center;margin-bottom:-3px;position:relative;z-index:2;flex-shrink:0;}
+#drg svg{width:92%;max-width:360px;height:auto;filter:drop-shadow(0 8px 22px #000e);}
+
+/* Stone top with FAT border */
+#stone-top{
+  width:100%;
+  background:linear-gradient(180deg,#5a6e80 0%,#3e5268 100%);
+  border:8px solid #3a5268;
+  border-bottom:none;
+  border-radius:10px 10px 0 0;
+  height:30px;
+  display:flex;align-items:flex-end;padding:0 14px;gap:8px;
+  overflow:hidden;position:relative;z-index:1;flex-shrink:0;
+  box-shadow: inset 0 2px 0 #6a8298, inset 0 -1px 0 #2a3e52;
+}
+.tooth{width:22px;height:18px;background:linear-gradient(180deg,#4a6070 0%,#2e4458 100%);border-radius:3px 3px 0 0;border:2px solid #2e4458;border-bottom:none;flex-shrink:0;}
+
+/* Board with FAT border */
+#board{
+  width:100%;flex:1;
+  background:#192739;
+  border:8px solid #3a5268;
+  border-top:none;
+  border-radius:0 0 12px 12px;
+  padding:8px;
+  display:flex;flex-direction:column;gap:5px;
+  position:relative;
+  overflow:hidden;
+  box-shadow: inset 0 0 0 1px #2a4058, 4px 0 0 #2a3e52, -4px 0 0 #2a3e52, 0 8px 0 #2a3e52;
+}
+
+.trow{display:flex;gap:5px;flex:1;}
+.cell{
+  flex:1;
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  border:1.5px solid #2e4255;
+  background:#192739;
+  background-image:
+    repeating-linear-gradient(45deg,#ffffff07 0,#ffffff07 1px,transparent 0,transparent 50%),
+    repeating-linear-gradient(-45deg,#ffffff07 0,#ffffff07 1px,transparent 0,transparent 50%);
+  background-size:18px 18px;
+  transition:transform .12s;cursor:default;user-select:none;
+  min-height:0;
+}
+
+/* active row */
+.cell.active{
+  cursor:pointer;
+  background:#0e2818;
+  background-image:
+    repeating-linear-gradient(45deg,#00ff5512 0,#00ff5512 1px,transparent 0,transparent 50%),
+    repeating-linear-gradient(-45deg,#00ff5512 0,#00ff5512 1px,transparent 0,transparent 50%);
+  background-size:18px 18px;
+  border-color:#00cc44;
+  box-shadow:inset 0 0 20px #00cc3328,0 0 12px #00cc3430;
+  animation:pg 2s ease-in-out infinite;
+}
+@keyframes pg{
+  0%,100%{box-shadow:inset 0 0 16px #00cc3320,0 0 8px #00cc3325;}
+  50%{box-shadow:inset 0 0 28px #00cc3440,0 0 18px #00cc3450;}
+}
+.cell.active:hover{transform:scale(1.04);animation:none;background:#153820;border-color:#00ee55;}
+.cell.active:active{transform:scale(.96);}
+
+/* passed (egg) */
+.cell.gem-cell{
+  background:#172030;
+  background-image:
+    repeating-linear-gradient(45deg,#00ee5504 0,#00ee5504 1px,transparent 0,transparent 50%),
+    repeating-linear-gradient(-45deg,#00ee5504 0,#00ee5504 1px,transparent 0,transparent 50%);
+  background-size:18px 18px;
+  border-color:#283848;
+}
+
+.cell.skull-dead{background:#8a0a0a;border-color:#dd1818;box-shadow:inset 0 0 28px #ff000038,0 0 18px #cc000040;animation:fr .3s ease;}
+@keyframes fr{0%{background:#ff1818;}100%{background:#8a0a0a;}}
+.cell.skull-dim{background:#200e0e;border-color:#3a1515;}
+.cell.dim{opacity:.35;}
+
+/* idle bottom row */
+.cell.idle-green{
+  background:#0e2818;border-color:#00aa33;
+  box-shadow:inset 0 0 18px #00cc3325,0 0 8px #00cc3325;
+  animation:pg 2s ease-in-out infinite;
+}
+
+.ico{display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 2px 6px #00000090);}
+.ico.pop{animation:ip .3s cubic-bezier(.17,.67,.3,1.5);}
+@keyframes ip{0%{transform:scale(0) rotate(-15deg);opacity:0;}65%{transform:scale(1.2) rotate(4deg);}100%{transform:scale(1) rotate(0);opacity:1;}}
+
+.skull-overlay{position:absolute;inset:0;border-radius:7px;display:flex;align-items:center;justify-content:center;animation:si .2s cubic-bezier(.17,.67,.3,1.3);}
+@keyframes si{0%{transform:scale(0);opacity:0;}100%{transform:scale(1);opacity:1;}}
+
+/* ══ CASHOUT BOX (on board) ══ */
+#cashout-overlay{
+  display:none;
+  position:absolute;inset:0;z-index:20;
+  align-items:center;justify-content:center;
+  pointer-events:none;
+}
+#cashout-overlay.show{display:flex;}
+#co-box{
+  background:#0d1a2aee;
+  backdrop-filter:blur(6px);
+  border:2.5px solid #00dd48;
+  border-radius:16px;
+  padding:20px 36px 18px;
+  text-align:center;
+  box-shadow:0 0 0 1px #00dd4820, 0 0 28px #00cc4440;
+  animation:coIn .25s cubic-bezier(.17,.67,.3,1.35);
+  pointer-events:all;
+  min-width:160px;
+}
+@keyframes coIn{from{transform:scale(.75);opacity:0;}to{transform:scale(1);opacity:1;}}
+#co-mult{font-size:30px;font-weight:800;color:#00dd48;letter-spacing:.2px;}
+#co-line{width:48px;height:1px;background:#00dd4850;margin:10px auto;}
+#co-amt-row{display:flex;align-items:center;justify-content:center;gap:4px;font-size:15px;font-weight:700;color:#90c8a0;}
+#co-again{margin-top:14px;width:100%;background:#2a7de1;border:none;color:#fff;border-radius:8px;padding:9px 0;font-size:13px;font-weight:700;cursor:pointer;}
+#co-again:hover{background:#1a6dd1;}
+
+/* ══ WIN BANNER ══ */
+#banner{
+  display:none;position:absolute;
+  bottom:18px;left:50%;transform:translateX(-50%);
+  z-index:30;min-width:230px;text-align:center;
+  animation:bi .22s ease;
+}
+@keyframes bi{from{transform:translateX(-50%) scale(.85);opacity:0;}to{transform:translateX(-50%) scale(1);opacity:1;}}
+#b-inner{background:#0c1726ee;backdrop-filter:blur(8px);border:1px solid #2a3a54;border-radius:16px;padding:20px 28px;}
+#b-ico{font-size:36px;margin-bottom:8px;}
+#b-title{font-size:17px;font-weight:700;color:#fff;}
+#b-sub{font-size:12px;color:#4a7090;margin-top:5px;}
+#b-btn{margin-top:14px;width:100%;background:#2a7de1;border:none;color:#fff;border-radius:9px;padding:10px;font-size:14px;font-weight:700;cursor:pointer;}
+#b-btn:hover{background:#1a6dd1;}
+
+/* error shake */
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+.shake{animation:shake .25s ease;}
+
+@media(max-width:680px){
+  #sidebar{width:210px;min-width:210px;}
+  .hd-btn{padding:0 10px;}
+}
+@media(max-width:440px){
+  #sidebar{width:155px;min-width:155px;}
+  #sb-body{padding:10px;gap:10px;}
+  .bet-btn,.rand-btn{font-size:13px;padding:11px 0;}
+  .lbl{font-size:11px;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ══ SIDEBAR ══ -->
+<div id="sidebar">
+  <div id="tabs">
+    <div class="tab-pill">
+      <button class="tab on" onclick="setMode('manual')">Manual</button>
+      <button class="tab" onclick="setMode('demo')">Demo</button>
+    </div>
+  </div>
+
+  <!-- Demo balance bar -->
+  <div id="demo-bar">
+    <span class="demo-mode-badge" id="mode-badge">DEMO</span>
+    <span class="demo-bal">$<span id="demo-bal-val">1000.00</span> <span id="bal-tag">Demo</span></span>
+  </div>
+
+  <div id="sb-body">
+    <!-- Bet Amount -->
+    <div>
+      <div class="lbl-row">
+        <span class="lbl">Bet Amount</span>
+        <span class="usdt-lbl">Min $0.10</span>
+      </div>
+      <div class="bet-row">
+        <div class="inp-box">
+          <span class="sym">$</span>
+          <input id="bet-inp" type="number" value="0.10" min="0.10" step="0.10" oninput="onBetInput()"/>
+        </div>
+        <div class="hd-row">
+          <button class="hd-btn" onclick="scaleBet(.5)">½</button>
+          <div class="hd-div"></div>
+          <button class="hd-btn" onclick="scaleBet(2)">2×</button>
+        </div>
+      </div>
+    </div>
+    <!-- Difficulty -->
+    <div>
+      <div class="lbl" style="margin-bottom:6px;">Difficulty</div>
+      <div class="sel-wrap">
+        <select class="diff-sel" id="diff-sel" onchange="onDiffChange()">
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
+          <option value="expert">Expert</option>
+          <option value="master">Master</option>
+        </select>
+        <span class="sel-arr">▾</span>
+      </div>
+    </div>
+    <!-- Bet / Cashout button -->
+    <button class="bet-btn" id="bet-btn" onclick="startGame()">Bet</button>
+    <button class="rand-btn" id="rand-btn" disabled onclick="randomPick()">Random Pick</button>
+    <!-- Profit -->
+    <div>
+      <div class="lbl-row">
+        <span class="lbl">Total Profit (<span id="mult-lbl">1.00</span>×)</span>
+      </div>
+      <div class="profit-box">
+        <span class="sym">$</span>
+        <span class="pval" id="profit-val">0.00</span>
+      </div>
+    </div>
+    <button class="cashout-btn" id="cashout-btn" onclick="cashOut()" style="display:none">
+      Cashout $<span id="co-amt">0.00</span>
+    </button>
+  </div>
+</div>
+
+<!-- ══ GAME ══ -->
+<div id="game">
+
+  <!-- Dungeon BG -->
+  <svg id="dungeon-bg" viewBox="0 0 900 700" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="bgM" cx="50%" cy="40%"><stop offset="0%" stop-color="#14223a"/><stop offset="100%" stop-color="#07101c"/></radialGradient>
+      <radialGradient id="vL" cx="0%" cy="50%"><stop offset="0%" stop-color="#0a1828" stop-opacity=".9"/><stop offset="100%" stop-color="transparent"/></radialGradient>
+      <radialGradient id="vR" cx="100%" cy="50%"><stop offset="0%" stop-color="#0a1828" stop-opacity=".9"/><stop offset="100%" stop-color="transparent"/></radialGradient>
+    </defs>
+    <rect width="900" height="700" fill="url(#bgM)"/>
+    <g opacity=".6" fill="#1c2c3c" stroke="#2e4254" stroke-width="5">
+      <ellipse cx="88" cy="52" rx="19" ry="28" transform="rotate(-14,88,52)"/>
+      <ellipse cx="85" cy="103" rx="19" ry="28" transform="rotate(14,85,103)"/>
+      <ellipse cx="88" cy="154" rx="19" ry="28" transform="rotate(-14,88,154)"/>
+      <ellipse cx="85" cy="205" rx="19" ry="28" transform="rotate(14,85,205)"/>
+      <ellipse cx="88" cy="256" rx="19" ry="28" transform="rotate(-14,88,256)"/>
+      <ellipse cx="85" cy="307" rx="19" ry="28" transform="rotate(14,85,307)"/>
+      <ellipse cx="88" cy="358" rx="19" ry="28" transform="rotate(-14,88,358)"/>
+      <ellipse cx="85" cy="409" rx="19" ry="28" transform="rotate(14,85,409)"/>
+    </g>
+    <g opacity=".45" transform="translate(145,510)">
+      <rect x="-6" y="-120" width="12" height="120" rx="4" fill="#18283a" stroke="#2a3a4e" stroke-width="2"/>
+      <circle cx="0" cy="-132" r="34" fill="#18283a" stroke="#263646" stroke-width="3"/>
+      <g fill="#12202e" stroke="#263646" stroke-width="1.5">
+        <polygon points="0,-170 -6,-150 6,-150"/><polygon points="0,-94 -6,-114 6,-114"/>
+        <polygon points="-36,-132 -16,-125 -16,-139"/><polygon points="36,-132 16,-125 16,-139"/>
+      </g>
+    </g>
+    <g opacity=".55" fill="#1c2c3c" stroke="#2e4254" stroke-width="5">
+      <ellipse cx="812" cy="52" rx="19" ry="28" transform="rotate(14,812,52)"/>
+      <ellipse cx="815" cy="103" rx="19" ry="28" transform="rotate(-14,815,103)"/>
+      <ellipse cx="812" cy="154" rx="19" ry="28" transform="rotate(14,812,154)"/>
+      <ellipse cx="815" cy="205" rx="19" ry="28" transform="rotate(-14,815,205)"/>
+      <ellipse cx="812" cy="256" rx="19" ry="28" transform="rotate(14,812,256)"/>
+      <ellipse cx="815" cy="307" rx="19" ry="28" transform="rotate(-14,815,307)"/>
+    </g>
+    <g opacity=".42" transform="translate(852,565)">
+      <ellipse cx="0" cy="8" rx="36" ry="48" fill="#18283a" stroke="#263646" stroke-width="2"/>
+      <g fill="#12202e" stroke="#263646" stroke-width="1.5">
+        <path d="M-28,-28 Q-40,-72 -32,-100 Q-20,-68 -26,-28Z"/>
+        <path d="M-10,-36 Q-12,-88 -2,-108 Q6,-76 -8,-36Z"/>
+        <path d="M10,-36 Q12,-88 22,-105 Q26,-74 12,-36Z"/>
+        <path d="M28,-28 Q40,-70 34,-96 Q22,-66 26,-28Z"/>
+      </g>
+    </g>
+    <g opacity=".32" fill="#1c2c3c" stroke="#263646" stroke-width="1">
+      <polygon points="130,0 178,26 150,54 108,30"/><polygon points="185,0 244,16 218,46 176,24"/>
+      <polygon points="660,0 706,20 682,50 645,26"/><polygon points="715,0 774,16 750,46 708,20"/>
+    </g>
+    <g opacity=".38" fill="#18283a" stroke="#243444" stroke-width="1">
+      <polygon points="0,678 72,638 132,665 96,700 0,700"/>
+      <polygon points="122,652 196,625 258,655 212,700 108,700"/>
+      <polygon points="675,642 748,616 808,642 788,700 660,700"/>
+      <polygon points="808,635 874,658 900,700 800,700"/>
+    </g>
+    <ellipse cx="450" cy="700" rx="430" ry="95" fill="#1a3048" opacity=".22"/>
+    <rect width="200" height="700" fill="url(#vL)"/>
+    <rect x="700" width="200" height="700" fill="url(#vR)"/>
+  </svg>
+
+  <!-- Game Frame -->
+  <div id="frame">
+
+    <!-- Dragon SVG -->
+    <div id="drg">
+      <svg viewBox="0 0 320 118" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="eg"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <linearGradient id="wg" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#3a5268"/><stop offset="100%" stop-color="#2a3e52"/></linearGradient>
+          <linearGradient id="bg2" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#506a7e"/><stop offset="100%" stop-color="#3e5668"/></linearGradient>
+        </defs>
+        <rect x="50" y="98" width="220" height="22" rx="3" fill="#3a5268"/>
+        <rect x="50" y="98" width="220" height="4" rx="2" fill="#4a6278" opacity=".5"/>
+        <path d="M145,92 Q110,76 76,52 Q48,32 22,18 Q8,10 4,22 Q18,32 38,48 Q62,68 96,84 Q120,96 142,97Z" fill="url(#wg)"/>
+        <path d="M145,92 Q112,76 80,54 Q56,38 36,28 Q22,26 16,36 Q32,50 56,66 Q86,84 138,95Z" fill="#243448" opacity=".45"/>
+        <line x1="22" y1="18" x2="140" y2="90" stroke="#1e3248" stroke-width="2" opacity=".65"/>
+        <line x1="8" y1="30" x2="126" y2="90" stroke="#1e3248" stroke-width="1.5" opacity=".5"/>
+        <path d="M4,22 L-4,8 L8,20Z" fill="#7ab0c8"/>
+        <path d="M20,14 L14,0 L26,12Z" fill="#7ab0c8"/>
+        <path d="M38,8 L36,-4 L46,8Z" fill="#6a9aaa"/>
+        <path d="M175,92 Q210,76 244,52 Q272,32 298,18 Q312,10 316,22 Q302,32 282,48 Q258,68 224,84 Q200,96 178,97Z" fill="url(#wg)"/>
+        <path d="M175,92 Q208,76 240,54 Q264,38 284,28 Q298,26 304,36 Q288,50 264,66 Q234,84 182,95Z" fill="#243448" opacity=".45"/>
+        <line x1="298" y1="18" x2="180" y2="90" stroke="#1e3248" stroke-width="2" opacity=".65"/>
+        <line x1="312" y1="30" x2="194" y2="90" stroke="#1e3248" stroke-width="1.5" opacity=".5"/>
+        <path d="M316,22 L324,8 L312,20Z" fill="#7ab0c8"/>
+        <path d="M300,14 L306,0 L294,12Z" fill="#7ab0c8"/>
+        <path d="M282,8 L284,-4 L274,8Z" fill="#6a9aaa"/>
+        <ellipse cx="160" cy="94" rx="40" ry="26" fill="url(#bg2)"/>
+        <ellipse cx="160" cy="98" rx="24" ry="15" fill="#3a5068" opacity=".45"/>
+        <path d="M132,86 Q160,78 188,86" stroke="#344e62" stroke-width="1.5" fill="none" opacity=".55"/>
+        <path d="M126,112 Q114,100 118,88 Q128,96 132,110Z" fill="#3a5268"/>
+        <path d="M118,88 Q108,76 114,67 Q124,77 126,87Z" fill="#304a60"/>
+        <path d="M114,67 L104,56 L116,65Z" fill="#263c52"/>
+        <path d="M114,67 L108,54 L118,63Z" fill="#263c52"/>
+        <path d="M114,67 L116,53 L122,63Z" fill="#263c52"/>
+        <path d="M194,112 Q206,100 202,88 Q192,96 188,110Z" fill="#3a5268"/>
+        <path d="M202,88 Q212,76 206,67 Q196,77 194,87Z" fill="#304a60"/>
+        <path d="M206,67 L216,56 L204,65Z" fill="#263c52"/>
+        <path d="M206,67 L212,54 L202,63Z" fill="#263c52"/>
+        <path d="M206,67 L204,53 L198,63Z" fill="#263c52"/>
+        <ellipse cx="160" cy="66" rx="20" ry="28" fill="#4a6a80"/>
+        <ellipse cx="160" cy="62" rx="16" ry="22" fill="#506878"/>
+        <path d="M148,52 Q154,44 160,46 Q166,44 172,52" fill="#3a5268"/>
+        <path d="M148,52 Q154,46 160,48 Q166,46 172,52 Q170,58 160,60 Q150,58 148,52Z" fill="#405e72"/>
+        <path d="M144,58 L140,48 Q148,52 148,58Z" fill="#3a5268"/>
+        <path d="M176,58 L180,48 Q172,52 172,58Z" fill="#3a5268"/>
+        <ellipse cx="152" cy="68" rx="6" ry="7" fill="#1a2838"/>
+        <ellipse cx="168" cy="68" rx="6" ry="7" fill="#1a2838"/>
+        <ellipse cx="151" cy="66" rx="2.5" ry="3" fill="#00ccff" opacity=".9" filter="url(#eg)"/>
+        <ellipse cx="167" cy="66" rx="2.5" ry="3" fill="#00ccff" opacity=".9" filter="url(#eg)"/>
+        <ellipse cx="150" cy="65" rx="1" ry="1.2" fill="#fff" opacity=".7"/>
+        <ellipse cx="166" cy="65" rx="1" ry="1.2" fill="#fff" opacity=".7"/>
+        <path d="M154,76 Q160,80 166,76 Q163,82 160,83 Q157,82 154,76Z" fill="#1a2838" opacity=".5"/>
+        <path d="M156,78 Q160,81 164,78" stroke="#2a4052" stroke-width="1" fill="none"/>
+      </svg>
+    </div>
+
+    <!-- Stone battlements -->
+    <div id="stone-top">
+      <div class="tooth"></div><div class="tooth"></div><div class="tooth"></div>
+      <div class="tooth"></div><div class="tooth"></div><div class="tooth"></div>
+      <div class="tooth"></div><div class="tooth"></div><div class="tooth"></div>
+      <div class="tooth"></div><div class="tooth"></div><div class="tooth"></div>
+    </div>
+
+    <!-- Board -->
+    <div id="board">
+      <div id="cashout-overlay">
+        <div id="co-box">
+          <div id="co-mult">1.00×</div>
+          <div id="co-line"></div>
+          <div id="co-amt-row">$<span id="co-val">0.00</span></div>
+          <button id="co-again" onclick="startGame()">Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Banner (win only) -->
+  <div id="banner">
+    <div id="b-inner">
+      <div id="b-ico">🏆</div>
+      <div id="b-title">You Won!</div>
+      <div id="b-sub">Winnings collected!</div>
+      <button id="b-btn" onclick="closeBanner()">Play Again</button>
+    </div>
+  </div>
+
+</div><!-- #game -->
+</div><!-- #app -->
+
+<script>
+// ══ CONSTANTS ══
+const CONF={
+  easy:  {cols:4,skulls:1},
+  medium:{cols:3,skulls:1},
+  hard:  {cols:2,skulls:1},
+  expert:{cols:3,skulls:2},
+  master:{cols:4,skulls:3},
+};
+const ROWS=9;
+const EDGE=0.04; // 4% house edge = 96% RTP
+
+// ══ STATE ══
+let diff='medium', board=[], curRow=0, playing=false, curMult=1;
+let isDemoMode=true, demoBalance=1000.00, realBalance=0.00;
+
+// ══ DEMO / MODE ══
+function setMode(m){
+  const tabs=document.querySelectorAll('.tab');
+  if(m==='demo'){
+    isDemoMode=true;
+    tabs[0].classList.remove('on'); tabs[1].classList.add('on');
+    document.getElementById('mode-badge').textContent='DEMO';
+    document.getElementById('bal-tag').textContent='Demo';
+  } else {
+    isDemoMode=false;
+    tabs[1].classList.remove('on'); tabs[0].classList.add('on');
+    document.getElementById('mode-badge').textContent='REAL';
+    document.getElementById('bal-tag').textContent='Real';
+  }
+  updateBalDisplay();
+}
+
+function getBalance(){return isDemoMode?demoBalance:realBalance;}
+function setBalance(v){if(isDemoMode)demoBalance=parseFloat(v.toFixed(2));else realBalance=parseFloat(v.toFixed(2));}
+function updateBalDisplay(){
+  document.getElementById('demo-bal-val').textContent=getBalance().toFixed(2);
+}
+
+// ══ MATH ══
+function calcMult(cleared){
+  if(cleared<=0) return 1.00;
+  const {cols,skulls}=CONF[diff], safe=cols-skulls;
+  let raw=1;
+  for(let i=0;i<cleared;i++) raw*=safe/cols;
+  return parseFloat(((1/raw)*(1-EDGE)).toFixed(2));
+}
+
+// ══ BOARD GEN ══
+function newBoard(){
+  const {cols,skulls}=CONF[diff];
+  board=[];
+  for(let r=0;r<ROWS;r++){
+    let row=Array(cols).fill('gem'),p=0;
+    while(p<skulls){let c=Math.floor(Math.random()*cols);if(row[c]==='gem'){row[c]='skull';p++;}}
+    board.push(row);
+  }
+}
+
+// ══ EGG SVG — matches image 2: spotted grey-green egg ══
+function eggSVG(){
+  const id='e'+Math.random().toString(36).slice(2,7);
+  return `<svg width="34" height="42" viewBox="0 0 34 44" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="${id}a" cx="38%" cy="32%" r="68%">
+        <stop offset="0%" stop-color="#8a9e9a"/>
+        <stop offset="55%" stop-color="#637270"/>
+        <stop offset="100%" stop-color="#3e5050"/>
+      </radialGradient>
+    </defs>
+    <!-- egg body -->
+    <ellipse cx="17" cy="24" rx="13" ry="18" fill="url(#${id}a)"/>
+    <!-- spots -->
+    <ellipse cx="11" cy="18" rx="4.2" ry="3.2" fill="#2d5242" opacity=".85"/>
+    <ellipse cx="22" cy="14" rx="3.4" ry="2.6" fill="#2d5242" opacity=".8"/>
+    <ellipse cx="24" cy="26" rx="3.8" ry="3" fill="#2d5242" opacity=".8"/>
+    <ellipse cx="13" cy="31" rx="3.2" ry="2.4" fill="#2d5242" opacity=".75"/>
+    <ellipse cx="10" cy="26" rx="2.5" ry="2" fill="#2d5242" opacity=".7"/>
+    <ellipse cx="19" cy="20" rx="2.2" ry="1.8" fill="#2d5242" opacity=".65"/>
+    <!-- highlight -->
+    <ellipse cx="12" cy="14" rx="4" ry="2.8" fill="#cde0d8" opacity=".22"/>
+    <ellipse cx="11" cy="13" rx="2" ry="1.4" fill="#fff" opacity=".12"/>
+  </svg>`;
+}
+
+// ══ SKULL SVG — matches image 2: white skull with green slime ══
+function skullSVG(big=true){
+  const s=big?48:32;
+  const sc=big?1:0.66;
+  return `<svg width="${s}" height="${Math.round(s*1.15)}" viewBox="0 0 48 55" xmlns="http://www.w3.org/2000/svg">
+    <!-- green slime drip below -->
+    <ellipse cx="24" cy="52" rx="14" ry="5" fill="#18bb30" opacity=".5"/>
+    <path d="M14,38 Q10,45 12,52 Q18,56 24,52 Q30,56 36,52 Q38,45 34,38Z" fill="#22cc3c"/>
+    <path d="M18,44 Q15,52 18,55 Q20,50 18,44Z" fill="#1aaa28"/>
+    <path d="M28,46 Q31,53 29,55 Q27,50 28,46Z" fill="#1aaa28"/>
+    <!-- skull head -->
+    <ellipse cx="24" cy="22" rx="15" ry="14" fill="#e8eef4"/>
+    <!-- jaw -->
+    <rect x="11" y="29" width="26" height="10" rx="3" fill="#e8eef4"/>
+    <!-- teeth gaps -->
+    <rect x="13" y="31" width="5" height="8" rx="1.5" fill="#cc1818"/>
+    <rect x="21.5" y="31" width="5" height="8" rx="1.5" fill="#cc1818"/>
+    <rect x="30" y="31" width="5" height="8" rx="1.5" fill="#cc1818"/>
+    <!-- eye sockets -->
+    <ellipse cx="16" cy="21" rx="5.5" ry="6.2" fill="#1a2030"/>
+    <ellipse cx="32" cy="21" rx="5.5" ry="6.2" fill="#1a2030"/>
+    <!-- eye glints -->
+    <ellipse cx="14.5" cy="18.5" rx="1.8" ry="1.5" fill="#fff" opacity=".15"/>
+    <ellipse cx="30.5" cy="18.5" rx="1.8" ry="1.5" fill="#fff" opacity=".15"/>
+    <!-- nose -->
+    <path d="M21,26 L24,23 L27,26 Q24,29 21,26Z" fill="#c0ccd4" opacity=".6"/>
+  </svg>`;
+}
+
+// ══ RENDER ══
+function render(goRow=-1, goCol=-1){
+  const bd=document.getElementById('board');
+  const ov=document.getElementById('cashout-overlay');
+  bd.removeChild(ov);
+  bd.innerHTML='';
+
+  const {cols}=CONF[diff];
+  const isGameOver = goRow !== -1;
+  const revealAll = (!playing && goRow===-1 && curRow>0); // cashout/win reveal
+
+  for(let r=ROWS-1;r>=0;r--){
+    const row=document.createElement('div');
+    row.className='trow';
+
+    for(let c=0;c<cols;c++){
+      const cell=document.createElement('div');
+      const type=board[r]?board[r][c]:'gem';
+
+      if(revealAll){
+        // cashout/win: reveal everything
+        if(type==='skull'){
+          cell.className='cell skull-dim';
+          const ico=document.createElement('span');ico.className='ico';ico.innerHTML=skullSVG(false);cell.appendChild(ico);
+        } else {
+          cell.className='cell gem-cell';
+          const ico=document.createElement('span');ico.className='ico';ico.innerHTML=eggSVG();cell.appendChild(ico);
+        }
+      } else if(isGameOver){
+        // GAME OVER: reveal ALL cells on the board
+        if(r===goRow && c===goCol && type==='skull'){
+          // the clicked skull — red highlight
+          cell.className='cell skull-dead';
+          const ov2=document.createElement('div');ov2.className='skull-overlay';ov2.innerHTML=skullSVG(true);cell.appendChild(ov2);
+        } else if(type==='skull'){
+          // other skulls revealed dim
+          cell.className='cell skull-dim';
+          const ico=document.createElement('span');ico.className='ico';ico.innerHTML=skullSVG(false);cell.appendChild(ico);
+        } else {
+          // all gems/eggs revealed
+          cell.className='cell gem-cell';
+          const ico=document.createElement('span');ico.className='ico';ico.innerHTML=eggSVG();cell.appendChild(ico);
+        }
+      } else if(r<curRow){
+        // passed rows: show eggs
+        cell.className='cell gem-cell';
+        const ico=document.createElement('span');ico.className='ico';ico.innerHTML=eggSVG();cell.appendChild(ico);
+      } else if(r===curRow && playing){
+        // active row
+        cell.className='cell active';
+        cell.addEventListener('click',((_r,_c)=>()=>pick(_r,_c))(r,c));
+      } else if(r>curRow && playing){
+        cell.className='cell dim';
+      } else if(!playing && goRow===-1 && curRow===0 && r===0){
+        // idle bottom row
+        cell.className='cell idle-green';
+      } else {
+        cell.className='cell';
+      }
+      row.appendChild(cell);
+    }
+    bd.appendChild(row);
+  }
+  bd.appendChild(ov);
+}
+
+// ══ GAME LOGIC ══
+function startGame(){
+  if(playing) return;
+  const bet=getBet();
+  if(bet<0.10){
+    shakeInput(); return;
+  }
+  if(getBalance()<bet){
+    shakeInput('Insufficient balance'); return;
+  }
+  // Deduct bet
+  setBalance(getBalance()-bet);
+  updateBalDisplay();
+
+  diff=document.getElementById('diff-sel').value;
+  newBoard(); curRow=0; curMult=1; playing=true;
+  hideCashoutBox(); closeBanner();
+  uiPlaying(true); render(); updateSide(0);
+}
+
+function pick(r,c){
+  if(!playing||r!==curRow) return;
+  if(board[r][c]==='skull'){
+    playing=false;
+    render(r,c);       // reveals all cells — no banner
+    uiPlaying(false);
+    updateSide(0,true);
+    // no showBanner call → image-3 popup never appears
+  } else {
+    const passed=curRow; curRow++; curMult=calcMult(curRow);
+    if(curRow>=ROWS){
+      playing=false;
+      const win=getBet()*curMult;
+      setBalance(getBalance()+win);
+      updateBalDisplay();
+      render(); uiPlaying(false);
+      showBanner('🏆','You Won!','$'+win.toFixed(2)+' collected!');
+      updateSide(curRow);
+    } else {
+      render(); animGem(passed); updateSide(curRow);
+    }
+  }
+}
+
+function cashOut(){
+  if(!playing) return;
+  playing=false;
+  const win=getBet()*curMult;
+  setBalance(getBalance()+win);
+  updateBalDisplay();
+  render(); uiPlaying(false);
+  showCashoutBox(curMult, win);
+  updateSide(curRow);
+}
+
+function randomPick(){
+  if(!playing) return;
+  pick(curRow, Math.floor(Math.random()*CONF[diff].cols));
+}
+
+function animGem(pr){
+  const rows=document.getElementById('board').querySelectorAll('.trow');
+  const vi=(ROWS-1)-pr;
+  if(!rows[vi]) return;
+  rows[vi].querySelectorAll('.ico').forEach(ic=>{ic.classList.remove('pop');void ic.offsetWidth;ic.classList.add('pop');});
+}
+
+function shakeInput(){
+  const box=document.querySelector('.inp-box');
+  box.classList.remove('shake');void box.offsetWidth;box.classList.add('shake');
+}
+
+// ══ UI ══
+function getBet(){return Math.max(0,parseFloat(document.getElementById('bet-inp').value)||0);}
+function onBetInput(){
+  const v=getBet();
+  // enforce min visually
+}
+function scaleBet(x){
+  const i=document.getElementById('bet-inp');
+  i.value=Math.max(0.10,parseFloat((parseFloat(i.value)||0.10)*x).toFixed(2));
+  onBetInput();
+}
+function onDiffChange(){if(!playing){diff=document.getElementById('diff-sel').value;newBoard();render();updateSide(0);}}
+
+function updateSide(cleared,lost=false){
+  const m=lost?1.00:calcMult(cleared), b=getBet();
+  const profit=lost?0:parseFloat((b*m-b).toFixed(2));
+  document.getElementById('mult-lbl').textContent=m.toFixed(2);
+  document.getElementById('profit-val').textContent=profit.toFixed(2);
+  if(playing&&cleared>0){
+    document.getElementById('cashout-btn').style.display='block';
+    document.getElementById('co-amt').textContent=(b*m).toFixed(2);
+  } else {
+    document.getElementById('cashout-btn').style.display='none';
+  }
+}
+
+function uiPlaying(on){
+  const b=document.getElementById('bet-btn');
+  b.disabled=on; b.textContent=on?'Playing…':'Bet';
+  document.getElementById('rand-btn').disabled=!on;
+  document.getElementById('diff-sel').disabled=on;
+  if(!on) document.getElementById('cashout-btn').style.display='none';
+}
+
+// ══ CASHOUT BOX ══
+function showCashoutBox(mult, winAmt){
+  document.getElementById('co-mult').textContent=mult.toFixed(2)+'×';
+  document.getElementById('co-val').textContent=winAmt.toFixed(2);
+  document.getElementById('cashout-overlay').classList.add('show');
+}
+function hideCashoutBox(){
+  document.getElementById('cashout-overlay').classList.remove('show');
+}
+
+// ══ WIN BANNER ══
+function showBanner(ico,title,sub){
+  document.getElementById('b-ico').textContent=ico;
+  document.getElementById('b-title').textContent=title;
+  document.getElementById('b-sub').textContent=sub;
+  document.getElementById('banner').style.display='block';
+}
+function closeBanner(){
+  document.getElementById('banner').style.display='none';
+}
+
+// ══ TELEGRAM ══
+if(window.Telegram?.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand();Telegram.WebApp.setBackgroundColor('#0d1522');}
+
+// ══ BOOT ══
+setMode('demo');
+newBoard(); render(); onBetInput();
+</script>
+</body>
+</html>
