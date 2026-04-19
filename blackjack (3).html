@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Blackjack – Raika</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+:root{
+  --bg:#0e1b27;
+  --panel:#162130;
+  --panel2:#1a2a3a;
+  --border:#233244;
+  --input-bg:#0f1d2b;
+  --btn-bg:#1a2a3a;
+  --btn-bdr:#243448;
+  --blue:#2672e0;
+  --blueh:#3080f0;
+  --text:#b8cede;
+  --text2:#4e6e88;
+  --white:#ffffff;
+  --green:#22c55e;
+  --red:#ef4444;
+  --yellow:#eab308;
+  --font:'Inter',sans-serif;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:var(--font);}
+
+/* ══ ROOT: flex column, full viewport ══ */
+.root{display:flex;flex-direction:column;width:100vw;height:100vh;}
+.mid{display:flex;flex:1;overflow:hidden;min-height:0;}
+
+/* ══════════════════════════════════
+   LEFT PANEL — exact sizing from image
+   Panel ~340px wide, controls sit at top,
+   rest is empty dark space below
+══════════════════════════════════ */
+.lp{
+  width:340px;
+  min-width:340px;
+  max-width:340px;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  /* Controls align to top, no stretch */
+  align-items:stretch;
+  padding:14px 12px 12px;
+  gap:10px;
+  flex-shrink:0;
+  /* Panel fills full height but controls don't stretch */
+  overflow:hidden;
+}
+
+/* Bet Amount header */
+.ba-hdr{display:flex;justify-content:space-between;align-items:center;}
+.ba-label{font-size:11.5px;font-weight:600;color:var(--text2);}
+.ba-usdt{font-size:11px;color:var(--text2);}
+
+/* Input row — single line: ₹ input | flag | | ½ | | 2× */
+.bet-row{
+  display:flex;align-items:stretch;
+  background:var(--input-bg);
+  border:1px solid var(--border);
+  border-radius:7px;height:38px;overflow:hidden;
+}
+.bet-inner{display:flex;align-items:center;flex:1;padding:0 10px;gap:8px;min-width:0;}
+.bet-cur{font-size:14px;color:var(--text2);font-weight:500;flex-shrink:0;}
+.bet-inner input{
+  background:transparent;border:none;outline:none;
+  font-family:var(--font);font-size:14px;font-weight:500;
+  color:var(--white);flex:1;width:0;min-width:0;
+}
+.bet-inner input::placeholder{color:var(--text2);}
+
+/* Indian flag */
+.flag{width:24px;height:16px;border-radius:2px;overflow:hidden;display:flex;flex-direction:column;flex-shrink:0;}
+.flag .fo{flex:1;background:#ff9933;}
+.flag .fw{flex:1;background:#fff;display:flex;align-items:center;justify-content:center;}
+.flag .fw::after{content:'●';font-size:5px;color:#000080;}
+.flag .fg{flex:1;background:#138808;}
+
+.vd{width:1px;background:var(--border);margin:7px 0;flex-shrink:0;}
+.mx{
+  background:transparent;border:none;cursor:pointer;
+  font-family:var(--font);font-size:13px;font-weight:600;
+  color:var(--text);padding:0 13px;flex-shrink:0;
+  transition:color .15s,background .15s;
+}
+.mx:hover{color:var(--white);background:rgba(255,255,255,.05);}
+.mx:disabled{opacity:.35;pointer-events:none;}
+
+/* 2-col action grid */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+
+/* Buttons — exact height from image ~46px */
+.ab{
+  height:46px;border-radius:7px;
+  border:1px solid var(--btn-bdr);
+  background:var(--btn-bg);
+  font-family:var(--font);font-size:14px;font-weight:600;
+  color:var(--text);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  transition:background .15s,border-color .15s,color .15s;
+  white-space:nowrap;
+}
+.ab:active{transform:scale(.97);}
+.ab:disabled{opacity:.3;pointer-events:none;}
+.ab.hit{background:var(--blue);border-color:var(--blue);color:#fff;}
+.ab.hit:not(:disabled):hover{background:var(--blueh);}
+.ab:not(.hit):not(:disabled):hover{background:rgba(255,255,255,.06);color:var(--white);}
+
+/* Bet button */
+.bet-btn{
+  height:46px;border-radius:7px;border:none;
+  background:var(--blue);
+  font-family:var(--font);font-size:15px;font-weight:600;color:#fff;
+  cursor:pointer;letter-spacing:.3px;
+  transition:background .15s;
+}
+.bet-btn:hover{background:var(--blueh);}
+.bet-btn:active{transform:scale(.98);}
+.bet-btn:disabled{opacity:.4;pointer-events:none;}
+
+/* ══════════════════════════════════
+   TABLE AREA
+══════════════════════════════════ */
+.table{
+  flex:1;position:relative;
+  background:radial-gradient(ellipse at 55% 45%,#172333 0%,#0e1b27 80%);
+  overflow:hidden;
+}
+
+/* Deck top-right */
+.deckst{
+  position:absolute;top:14px;right:18px;
+  width:58px;height:80px;z-index:5;
+}
+.deckst .dc{
+  position:absolute;width:58px;height:80px;
+  border-radius:8px;
+  background:linear-gradient(145deg,#1f70ea,#1050b5);
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 4px 16px rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+.deckst .dc::before{
+  content:'';position:absolute;inset:6px;
+  border-radius:5px;border:1.5px solid rgba(255,255,255,.18);
+}
+.deckst .dc::after{
+  content:'Raika';
+  font-family:var(--font);font-size:11px;font-weight:700;
+  color:rgba(255,255,255,.55);
+  transform:rotate(-35deg);
+  display:block;
+}
+.deckst .dc:nth-child(1){top:0;left:0;}
+.deckst .dc:nth-child(2){top:-3px;left:-3px;}
+.deckst .dc:nth-child(3){top:-6px;left:-6px;}
+
+/* Rules center */
+.rules{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;pointer-events:none;z-index:1;
+}
+.rules p{
+  font-size:11px;font-weight:700;letter-spacing:2px;
+  color:rgba(255,255,255,.13);line-height:2.2;text-transform:uppercase;
+}
+
+/* Dealer zone — upper, slightly right of center like image */
+.dzone{
+  position:absolute;
+  top:55px;
+  left:50%;transform:translateX(-15%);
+}
+/* Player zone — lower, slightly right of center */
+.pzone{
+  position:absolute;
+  bottom:85px;
+  left:50%;transform:translateX(-15%);
+}
+
+/* Hand wrapper */
+.houter{position:relative;padding-top:40px;}
+.hcards{position:relative;min-height:140px;min-width:100px;}
+
+/* Score bubble — floats above top-right of hand */
+.sbub{
+  position:absolute;
+  top:4px;
+  right:0;
+  z-index:30;
+  font-family:var(--font);font-size:14px;font-weight:700;
+  border-radius:50px;padding:4px 14px;
+  min-width:36px;text-align:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.6);
+  transition:background .25s,color .25s;
+  white-space:nowrap;
+  background:#2e4560;color:var(--white);
+  display:none; /* JS sets display:block when cards exist */
+}
+.sbub.win-score{background:var(--green);color:#000;}
+.sbub.bust{background:var(--red);color:#fff;}
+
+/* ══════════════════════════════════
+   CARDS
+══════════════════════════════════ */
+.card{
+  width:100px;height:140px;
+  border-radius:12px;
+  position:absolute;
+  box-shadow:0 8px 30px rgba(0,0,0,.65);
+  transition:box-shadow .3s;
+}
+.cface{
+  width:100%;height:100%;border-radius:12px;
+  background:#fff;
+  display:flex;flex-direction:column;
+  justify-content:space-between;
+  padding:7px 9px;
+  position:relative;
+}
+.cface::after{
+  content:'';position:absolute;inset:0;border-radius:12px;
+  border:1px solid rgba(0,0,0,.1);pointer-events:none;
+}
+.ctl{text-align:left;line-height:1.15;}
+.cbr{text-align:right;transform:rotate(180deg);line-height:1.15;}
+.crnk{font-size:20px;font-weight:800;display:block;}
+.cst{font-size:14px;display:block;}
+.cctr{text-align:center;font-size:40px;line-height:1;}
+.rc .crnk,.rc .cst,.rc .cctr{color:#e03030;}
+.bc .crnk,.bc .cst,.bc .cctr{color:#111827;}
+
+.cback{
+  width:100%;height:100%;border-radius:12px;
+  background:linear-gradient(145deg,#1f70ea,#1050b5);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+}
+.cback::before{
+  content:'';position:absolute;inset:7px;border-radius:8px;
+  border:1.5px solid rgba(255,255,255,.2);
+}
+.cbtxt{
+  font-family:var(--font);font-size:13px;font-weight:700;
+  color:rgba(255,255,255,.6);
+  transform:rotate(-35deg);letter-spacing:1px;
+}
+
+/* ── Glow on player hand ── */
+.hcards.gw .card{box-shadow:0 0 0 3px var(--green),0 6px 28px rgba(34,197,94,.4)!important;}
+.hcards.gl .card{box-shadow:0 0 0 3px var(--red),  0 6px 28px rgba(239,68,68,.4)!important;}
+.hcards.gp .card{box-shadow:0 0 0 3px var(--yellow),0 6px 28px rgba(234,179,8,.4)!important;}
+
+/* ── Deal animation ── */
+@keyframes dealIn{
+  from{transform:translate(var(--ox),var(--oy)) scale(.4) rotate(var(--or));opacity:0;}
+  55%{opacity:1;}
+  to{transform:translate(0,0) scale(1) rotate(0deg);opacity:1;}
+}
+.card.dealing{animation:dealIn .44s cubic-bezier(.22,.61,.36,1) both;}
+
+/* ── Flip ── */
+@keyframes flipY{
+  from{transform:rotateY(80deg) scale(.95);}
+  to{transform:rotateY(0deg) scale(1);}
+}
+.card.flipping{animation:flipY .28s ease both;}
+
+/* ══════════════════════════════════
+   RESULT OVERLAY (inside table)
+══════════════════════════════════ */
+.roverlay{
+  position:absolute;inset:0;z-index:50;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  background:rgba(8,16,26,.75);
+  backdrop-filter:blur(4px);
+  opacity:0;pointer-events:none;
+  transition:opacity .25s;
+}
+.roverlay.show{opacity:1;pointer-events:auto;}
+.rbadge{
+  font-family:var(--font);font-size:54px;font-weight:800;
+  letter-spacing:3px;
+  animation:popB .38s cubic-bezier(.34,1.56,.64,1) both;
+}
+.rbadge.win{color:var(--green);}
+.rbadge.lose{color:var(--red);}
+.rbadge.push{color:var(--yellow);}
+.rsub{font-size:15px;font-weight:600;color:var(--text2);margin-top:8px;letter-spacing:1px;}
+@keyframes popB{from{transform:scale(.35);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+/* ══════════════════════════════════
+   BOTTOM BAR
+══════════════════════════════════ */
+.bbar{
+  height:48px;
+  background:var(--panel);
+  border-top:1px solid var(--border);
+  display:flex;align-items:center;
+  padding:0 20px;
+  flex-shrink:0;
+  position:relative;z-index:10;
+}
+.bicons{display:flex;gap:22px;align-items:center;}
+.bico{font-size:17px;color:var(--text2);cursor:pointer;}
+.bbrand{
+  position:absolute;left:50%;transform:translateX(-50%);
+  font-family:var(--font);font-size:18px;font-weight:700;
+  color:var(--white);letter-spacing:2.5px;
+}
+.ftag{
+  margin-left:auto;
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:20px;padding:5px 14px;
+  font-size:12px;font-weight:600;color:var(--blue);
+  display:flex;align-items:center;gap:5px;cursor:pointer;
+}
+.ftag::before{content:'✔';font-size:10px;}
+
+/* ══════════════════════════════════
+   TOAST
+══════════════════════════════════ */
+.toast{
+  position:fixed;top:50px;left:50%;
+  transform:translateX(-50%) translateY(-70px);
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:20px;padding:7px 20px;
+  font-size:13px;font-weight:600;color:var(--white);
+  z-index:300;transition:transform .3s;
+  white-space:nowrap;pointer-events:none;
+}
+.toast.show{transform:translateX(-50%) translateY(0);}
+
+/* Mobile: stack vertically */
+@media(max-width:600px){
+  .mid{flex-direction:column;}
+  .lp{width:100%;min-width:100%;max-width:100%;
+    border-right:none;border-bottom:1px solid var(--border);
+    order:2;padding:10px 12px;gap:8px;}
+  .table{order:1;min-height:300px;}
+  .card{width:78px;height:110px;}
+  .cctr{font-size:28px;}
+  .crnk{font-size:16px;}
+  .dzone{top:20px;}
+  .pzone{bottom:10px;}
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="root">
+  <div class="mid">
+
+    <!-- ════════ LEFT PANEL ════════ -->
+    <div class="lp">
+
+      <!-- Bet Amount -->
+      <div class="ba-hdr">
+        <span class="ba-label">Bet Amount</span>
+        <span class="ba-usdt" id="betUsdt">0.00000000 USDT</span>
+      </div>
+
+      <!-- Input row -->
+      <div class="bet-row">
+        <div class="bet-inner">
+          <span class="bet-cur">₹</span>
+          <input type="number" id="betInput" value="0.00" min="1" step="1" placeholder="0.00">
+          <div class="flag">
+            <div class="fo"></div>
+            <div class="fw"></div>
+            <div class="fg"></div>
+          </div>
+        </div>
+        <div class="vd"></div>
+        <button class="mx" id="btnHalf">½</button>
+        <div class="vd"></div>
+        <button class="mx" id="btnDbl2">2×</button>
+      </div>
+
+      <!-- Hit / Stand -->
+      <div class="g2">
+        <button class="ab hit" id="btnHit" disabled>
+          Hit &nbsp;📥
+        </button>
+        <button class="ab" id="btnStand" disabled>
+          Stand &nbsp;🖐
+        </button>
+      </div>
+
+      <!-- Split / Double -->
+      <div class="g2">
+        <button class="ab" id="btnSplit" disabled>
+          Split &nbsp;🃏
+        </button>
+        <button class="ab" id="btnDouble" disabled>
+          Double ×2
+        </button>
+      </div>
+
+      <!-- Bet -->
+      <button class="bet-btn" id="btnBet">Bet</button>
+
+      <!-- The rest of the panel below is naturally empty/dark — no filler needed -->
+
+    </div>
+
+    <!-- ════════ TABLE ════════ -->
+    <div class="table" id="tableArea">
+
+      <!-- Deck stack top-right -->
+      <div class="deckst" id="deckSt">
+        <div class="dc"></div>
+        <div class="dc"></div>
+        <div class="dc"></div>
+      </div>
+
+      <!-- Dealer hand -->
+      <div class="dzone" id="dzoneEl">
+        <div class="houter">
+          <div class="sbub" id="dScore"></div>
+          <div class="hcards" id="dCards"></div>
+        </div>
+      </div>
+
+      <!-- Rules -->
+      <div class="rules">
+        <p>BLACKJACK PAYS 3 TO 2</p>
+        <p>INSURANCE PAYS 2 TO 1</p>
+      </div>
+
+      <!-- Player hand -->
+      <div class="pzone" id="pzoneEl">
+        <div class="houter">
+          <div class="sbub" id="pScore"></div>
+          <div class="hcards" id="pCards"></div>
+        </div>
+      </div>
+
+      <!-- Result overlay -->
+      <div class="roverlay" id="rOverlay">
+        <div class="rbadge" id="rBadge"></div>
+        <div class="rsub"   id="rSub"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ════════ BOTTOM BAR ════════ -->
+  <div class="bbar">
+    <div class="bicons">
+      <span class="bico">⚙️</span>
+      <span class="bico">⬜</span>
+      <span class="bico">📊</span>
+      <span class="bico">↗️</span>
+    </div>
+    <span class="bbrand">Raika</span>
+    <div class="ftag">Fairness</div>
+  </div>
+
+</div><!-- /root -->
+
+<script>
+// ── Telegram ──
+try{if(window.Telegram?.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand();}}catch(e){}
+
+// ── Constants ──
+const SUITS=['♠','♣','♥','♦'];
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+// ── State ──
+let deck=[],pH=[],dH=[],phase='betting',bal=1000,bet=0;
+
+// ── DOM ──
+const $=id=>document.getElementById(id);
+const betInp=$('betInput'), betUsdtEl=$('betUsdt'),
+      btnBet=$('btnBet'), btnHit=$('btnHit'), btnStand=$('btnStand'),
+      btnSplit=$('btnSplit'), btnDouble=$('btnDouble'),
+      btnHalf=$('btnHalf'), btnDbl2=$('btnDbl2'),
+      pCardsEl=$('pCards'), dCardsEl=$('dCards'),
+      pScoreEl=$('pScore'), dScoreEl=$('dScore'),
+      rOverlay=$('rOverlay'), rBadge=$('rBadge'), rSub=$('rSub'),
+      deckSt=$('deckSt'), toastEl=$('toast');
+
+// ── Helpers ──
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const isRed=s=>s==='♥'||s==='♦';
+function cardV(r){if(r==='A')return 11;if(['K','Q','J','10'].includes(r))return 10;return+r;}
+function handV(h){let v=0,a=0;for(const c of h){v+=cardV(c.rank);if(c.rank==='A')a++;}while(v>21&&a>0){v-=10;a--;}return v;}
+
+function buildDeck(){
+  deck=[];
+  for(let i=0;i<6;i++)for(const s of SUITS)for(const r of RANKS)deck.push({suit:s,rank:r});
+  for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+}
+
+function showToast(msg,ms=2200){
+  toastEl.textContent=msg;
+  toastEl.classList.add('show');
+  setTimeout(()=>toastEl.classList.remove('show'),ms);
+}
+
+function updUsdt(){
+  betUsdtEl.textContent=(bet*0.000001).toFixed(8)+' USDT';
+}
+
+// ── Card HTML builders ──
+function faceHTML(c){
+  const cl=isRed(c.suit)?'rc':'bc';
+  return `<div class="cface ${cl}">
+    <div class="ctl"><span class="crnk">${c.rank}</span><span class="cst">${c.suit}</span></div>
+    <div class="cctr">${c.suit}</div>
+    <div class="cbr"><span class="crnk">${c.rank}</span><span class="cst">${c.suit}</span></div>
+  </div>`;
+}
+function backHTML(){return`<div class="cback"><span class="cbtxt">Raika</span></div>`;}
+
+// ── Deal card with fly-from-deck animation ──
+function dealCard(hand,container,faceDown=false,delayMs=0){
+  return new Promise(async resolve=>{
+    await wait(delayMs);
+    const card=deck.pop();
+    hand.push(card);
+
+    const el=document.createElement('div');
+    el.className='card';
+    el.innerHTML=faceDown?backHTML():faceHTML(card);
+    if(faceDown){el.dataset.fd='1';el.dataset.r=card.rank;el.dataset.s=card.suit;}
+
+    // Stack offset: each card moves 45px right
+    const n=container.querySelectorAll('.card').length;
+    el.style.left=(n*45)+'px';
+    el.style.top='0';
+    container.appendChild(el);
+    resizeHand(container);
+
+    // Compute animation: start at deck position
+    const dr=deckSt.getBoundingClientRect();
+    const cr=el.getBoundingClientRect();
+    const ox=dr.left+dr.width/2-(cr.left+cr.width/2);
+    const oy=dr.top+dr.height/2-(cr.top+cr.height/2);
+    const or=(Math.random()-.5)*28;
+    el.style.setProperty('--ox',ox+'px');
+    el.style.setProperty('--oy',oy+'px');
+    el.style.setProperty('--or',or+'deg');
+    el.classList.add('dealing');
+
+    el.addEventListener('animationend',()=>{el.classList.remove('dealing');resolve(el);},{once:true});
+  });
+}
+
+function resizeHand(c){
+  const n=c.querySelectorAll('.card').length;
+  const w=n===0?100:(n-1)*45+100;
+  c.style.width=w+'px';c.style.minWidth=w+'px';
+}
+
+async function flipHole(){
+  const el=dCardsEl.querySelector('[data-fd="1"]');
+  if(!el)return;
+  el.innerHTML=faceHTML({rank:el.dataset.r,suit:el.dataset.s});
+  el.removeAttribute('data-fd');
+  el.classList.add('flipping');
+  await wait(280);el.classList.remove('flipping');
+}
+
+// ── Score display ──
+// FIX 1: score bubble always shows correct count
+// Win score bubble = green, bust = red, normal = grey
+function updScores(revealAll=false){
+  // Player score
+  if(pH.length){
+    const pv=handV(pH);
+    pScoreEl.textContent=pv;
+    pScoreEl.className='sbub'+(pv>21?' bust':'');
+    pScoreEl.style.display='block';
+  } else {
+    pScoreEl.style.display='none';
+  }
+
+  // Dealer score
+  if(dH.length){
+    if(revealAll){
+      const dv=handV(dH);
+      dScoreEl.textContent=dv;
+      dScoreEl.className='sbub'+(dv>21?' bust':'');
+    } else {
+      const visibleCards=dH.slice(0,-1);
+      const visVal=visibleCards.length>0?handV(visibleCards):cardV(dH[0].rank);
+      dScoreEl.textContent=visVal;
+      dScoreEl.className='sbub';
+    }
+    dScoreEl.style.display='block';
+  } else {
+    dScoreEl.style.display='none';
+  }
+}
+
+// ── Phase control ──
+function setPhase(p){
+  phase=p;
+  const play=p==='playing', bet_=p==='betting';
+  btnBet.disabled=!bet_;
+  btnHit.disabled=!play;
+  btnStand.disabled=!play;
+  btnDouble.disabled=!play||pH.length!==2;
+  const canSplit=play&&pH.length===2&&pH[0].rank===pH[1].rank;
+  btnSplit.disabled=!canSplit;
+  betInp.disabled=!bet_;
+  btnHalf.disabled=!bet_;
+  btnDbl2.disabled=!bet_;
+}
+
+function disableAll(){
+  btnHit.disabled=btnStand.disabled=btnSplit.disabled=btnDouble.disabled=true;
+}
+
+// ── Clear table ──
+function clearTable(){
+  [...pCardsEl.querySelectorAll('.card')].forEach(e=>e.remove());
+  [...dCardsEl.querySelectorAll('.card')].forEach(e=>e.remove());
+  pCardsEl.style.width='100px';pCardsEl.style.minWidth='100px';
+  dCardsEl.style.width='100px';dCardsEl.style.minWidth='100px';
+  pH=[];dH=[];
+  pScoreEl.style.display='none';dScoreEl.style.display='none';
+  rOverlay.classList.remove('show');
+  pCardsEl.classList.remove('gw','gl','gp');
+  dCardsEl.classList.remove('gw','gl','gp');
+}
+
+// ── Show result ──
+function showResult(type,badge,sub){
+  pCardsEl.classList.remove('gw','gl','gp');
+  if(type==='win') pCardsEl.classList.add('gw');
+  else if(type==='lose') pCardsEl.classList.add('gl');
+  else pCardsEl.classList.add('gp');
+  if(type==='win'){ pScoreEl.className='sbub win-score'; pScoreEl.style.display='block'; }
+  if(type==='lose'){ pScoreEl.className='sbub bust'; pScoreEl.style.display='block'; }
+  rBadge.className='rbadge '+type;
+  rBadge.textContent=badge;
+  rSub.textContent=sub;
+  rOverlay.classList.add('show');
+}
+
+// ── Start game ──
+async function startGame(){
+  const inputBet=parseFloat(betInp.value)||0;
+  if(inputBet<1){showToast('Minimum bet is ₹1');return;}
+  if(inputBet>bal){showToast('Insufficient balance');return;}
+  bet=inputBet;
+  if(deck.length<30)buildDeck();
+  bal-=bet;updUsdt();clearTable();setPhase('playing');
+
+  // Deal: P, D, P, D(hole)
+  await dealCard(pH,pCardsEl,false,0);
+  await dealCard(dH,dCardsEl,false,160);
+  await dealCard(pH,pCardsEl,false,160);
+  await dealCard(dH,dCardsEl,true, 160);
+  updScores(false);
+
+  // Check instant blackjack
+  if(handV(pH)===21){await wait(400);await endRound(false);return;}
+  setPhase('playing');
+}
+
+// ── Hit ──
+async function doHit(dbl=false){
+  if(phase!=='playing')return;
+  disableAll();
+  if(dbl){
+    if(bet>bal){showToast('Insufficient balance to double');setPhase('playing');return;}
+    bal-=bet;bet*=2;betInp.value=bet;updUsdt();
+  }
+  await dealCard(pH,pCardsEl,false,0);
+  updScores(false);
+  const pv=handV(pH);
+
+  // FIX 2: if player busts (>21), instant lose — NO dealer reveal
+  if(pv>21){
+    await wait(300);
+    await instantBust();
+    return;
+  }
+  if(dbl){await wait(300);await endRound(false);return;}
+  setPhase('playing');
+}
+
+// FIX 2: instant bust — no dealer card reveal
+async function instantBust(){
+  phase='done';
+  // Show bust on score
+  pScoreEl.className='sbub bust';
+  pScoreEl.style.display='block';
+  pCardsEl.classList.remove('gw','gl','gp');
+  pCardsEl.classList.add('gl');
+  // Show result immediately, dealer stays hidden
+  rBadge.className='rbadge lose';
+  rBadge.textContent='BUST';
+  rSub.textContent=`-₹${bet.toFixed(2)}`;
+  rOverlay.classList.add('show');
+  betUsdtEl.textContent=`Balance: ₹${bal.toFixed(2)}`;
+
+  await wait(2600);
+  rOverlay.classList.remove('show');
+  bet=Math.min(bet,bal)||1;
+  betInp.value=bet;
+  updUsdt();
+  setPhase('betting');
+}
+
+// ── Stand ──
+async function doStand(){
+  if(phase!=='playing')return;
+  disableAll();
+  await endRound(true);
+}
+
+// ── End round (dealer plays) ──
+async function endRound(dealerPlays=true){
+  phase='done';
+
+  if(dealerPlays){
+    await flipHole();
+    updScores(true);
+    while(handV(dH)<17){
+      await wait(460);
+      await dealCard(dH,dCardsEl,false,0);
+      updScores(true);
+    }
+    await wait(280);
+  } else {
+    // BJ: flip and reveal
+    await flipHole();
+    updScores(true);
+    await wait(280);
+  }
+
+  const pv=handV(pH),dv=handV(dH);
+  const pBJ=pv===21&&pH.length===2,dBJ=dv===21&&dH.length===2;
+  let type,badge,sub,payout;
+
+  if(dBJ&&!pBJ){type='lose';badge='DEALER BJ';sub=`-₹${bet.toFixed(2)}`;payout=0;}
+  else if(pBJ){type='win';badge='BLACKJACK!';sub=`+₹${(bet*2.5).toFixed(2)}`;payout=bet*2.5;}
+  else if(dv>21){type='win';badge='WIN!';sub=`+₹${(bet*2).toFixed(2)}`;payout=bet*2;}
+  else if(pv>dv){type='win';badge='WIN!';sub=`+₹${(bet*2).toFixed(2)}`;payout=bet*2;}
+  else if(dv>pv){type='lose';badge='LOSE';sub=`-₹${bet.toFixed(2)}`;payout=0;}
+  else{type='push';badge='PUSH';sub='Bet returned';payout=bet;}
+
+  bal+=payout;
+  betUsdtEl.textContent=`Balance: ₹${bal.toFixed(2)}`;
+  showResult(type,badge,sub);
+
+  await wait(2700);
+  rOverlay.classList.remove('show');
+  bet=Math.min(bet,bal)||1;
+  betInp.value=bet;
+  updUsdt();
+  setPhase('betting');
+}
+
+// ── Events ──
+btnBet.addEventListener('click',startGame);
+btnHit.addEventListener('click',()=>doHit(false));
+btnStand.addEventListener('click',doStand);
+btnDouble.addEventListener('click',()=>doHit(true));
+btnSplit.addEventListener('click',()=>showToast('Split: coming soon!'));
+
+btnHalf.addEventListener('click',()=>{
+  let v=parseFloat(betInp.value)||10;
+  betInp.value=Math.max(1,Math.floor(v/2));
+  bet=parseFloat(betInp.value);updUsdt();
+});
+btnDbl2.addEventListener('click',()=>{
+  let v=parseFloat(betInp.value)||10;
+  betInp.value=Math.min(bal,v*2);
+  bet=parseFloat(betInp.value);updUsdt();
+});
+betInp.addEventListener('input',()=>{
+  bet=parseFloat(betInp.value)||0;updUsdt();
+});
+
+// ── Init ──
+buildDeck();
+updUsdt();
+setPhase('betting');
+</script>
+</body>
+</html>
